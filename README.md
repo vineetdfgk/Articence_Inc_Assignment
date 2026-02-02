@@ -7,24 +7,6 @@ It solves the "C10k problem" (handling thousands of concurrent connections) by l
 
 ---
 
-## 🏗️ Architecture & Flow
-
-```mermaid
-[Phone System] --(HTTP POST Packet)--> [FastAPI Ingestion Layer] 
-                                            |
-                                            v
-                                     [PostgreSQL Database]
-                                            |
-                                            v
-                                [Background Orchestrator] <--2. Assemble Audio
-                                            |
-                                            v
-                                 [Mock AI Service (External)]
-                                    (Fail 25%, Latency 1-3s)
-                                            |
-                                            v
-[Dashboard] <--(WebSocket w/ Result)--- [Completion Handler]
-```
 
 ### The Life of a Request
 1.  **Ingestion**: A call packet arrives (`/v1/call/stream/{id}`). The server validates sequence order, saves it to DB using a **non-blocking** driver, and returns `202 Accepted` in **< 10ms**.
