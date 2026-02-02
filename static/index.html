@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voice AI Dashboard</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; background-color: #f4f4f9; }
+        h1 { color: #333; }
+        .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        button { background-color: #007bff; color: white; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; }
+        button:hover { background-color: #0056b3; }
+        #log { font-family: monospace; background: #222; color: #0f0; padding: 10px; border-radius: 4px; height: 300px; overflow-y: auto; }
+        .status-completed { color: green; font-weight: bold; }
+        .status-failed { color: red; font-weight: bold; }
+        .status-processing { color: orange; font-weight: bold; }
+        input { padding: 8px; border-radius: 4px; border: 1px solid #ccc; width: 300px; }
+    </style>
+</head>
+<body>
+    <h1>📞 Supervisor Dashboard</h1>
+    
+    <div class="card">
+        <h3>Simulate New Call</h3>
+        <p>Clicking this will simulate a stream of 3 packets and then end the call.</p>
+        <button onclick="startSimulation()">🚀 Simulate Calls</button>
+    </div>
+
+    <div class="card">
+        <h3>Real-time Logs</h3>
+        <div id="log">Waiting for activity...</div>
+    </div>
+
+    <script>
+        const API_URL = "http://127.0.0.1:8000/v1";
+        const WS_URL = "ws://127.0.0.1:8000/v1";
+
+        function log(msg) {
+            const el = document.getElementById("log");
+            el.innerHTML += `<div>[${new Date().toLocaleTimeString()}] ${msg}</div>`;
+            el.scrollTop = el.scrollHeight;
+        }
+
+        async function startSimulation() {
+            const callId = "call_" + Math.floor(Date.now() / 1000);
+            log(`--- Starting Simulation for <b>${callId}</b> ---`);
+
+            // 1. Connect WS
+            const ws = new WebSocket(`${WS_URL}/ws/call/${callId}`);
+            
+            ws.onopen = () => {
+                log(`📡 WebSocket connected for ${callId}`);
+            };
+            
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                log(`⚡ WebSocket Update: Status=${data.status}`);
+                if (data.transcription) {
+                    log(`📝 Transcription: "${data.transcription}"`);
+                    log(`❤️ Sentiment: <b>${data.sentiment}</b>`);
+                }
+            };
+
+            // 2. Send Packets
+            log("📤 Sending Packets...");
+            await fetch(`${API_URL}/call/stream/${callId}`, {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({sequence: 0, data: "Hello this is a customer.", timestamp: Date.now()})
+            });
+            await fetch(`${API_URL}/call/stream/${callId}`, {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({sequence: 1, data: " I am very angry about my bill.", timestamp: Date.now()})
+            });
+
+            // 3. End Call
+            log("🛑 Ending Call & Triggering AI...");
+            await fetch(`${API_URL}/call/stream/${callId}/end`, { method: 'POST' });
+            log("⏳ Processing started (Wait for AI)...");
+        }
+    </script>
+</body>
+</html>
